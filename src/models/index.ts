@@ -66,3 +66,6 @@ export type { IWorkspace, IWorkspaceMember, IWorkspaceSettings, WorkspaceRole, W
 
 export { WorkspaceInvitation } from "./WorkspaceInvitation";
 export type { IWorkspaceInvitation, InvitationStatus } from "./WorkspaceInvitation";
+
+export { GalleryItem, GALLERY_MEDIA_TYPES, GALLERY_SOURCES } from "./GalleryItem";
+export type { IGalleryItem, GalleryMediaType, GallerySource } from "./GalleryItem";

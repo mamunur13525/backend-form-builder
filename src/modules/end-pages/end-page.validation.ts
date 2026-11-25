@@ -2,11 +2,40 @@ import { z } from "zod";
 import { contentAlignments } from "../../constants/theme";
 import { embedProviders } from "../../constants/pageTypes";
 
+const coverImageEditsSchema = z.object({
+  crop: z
+    .object({
+      x: z.number().min(0).max(100),
+      y: z.number().min(0).max(100),
+      width: z.number().min(1).max(100),
+      height: z.number().min(1).max(100),
+      aspect: z.string().max(20).optional(),
+    })
+    .optional(),
+  angle: z.number().min(-45).max(45).optional(),
+  rotate: z.number().optional(),
+  flipH: z.boolean().optional(),
+  flipV: z.boolean().optional(),
+  contrast: z.number().min(-100).max(100).optional(),
+  saturation: z.number().min(-100).max(100).optional(),
+  filter: z.string().max(40).optional(),
+});
+
 const coverImageSchema = z.object({
   url: z.string().max(2000),
   fileId: z.string().max(100).optional(),
   alt: z.string().max(300).optional(),
-  layout: z.enum(["top", "bottom", "left", "right"]).optional(),
+  layout: z.enum(["wallpaper", "banner", "top", "bottom", "left", "right"]).optional(),
+  mobileLayout: z.enum(["wallpaper", "banner", "top", "bottom"]).optional(),
+  brightness: z.number().min(-100).max(100).optional(),
+  zoom: z.number().min(50).max(300).optional(),
+  focalPoint: z
+    .object({
+      x: z.number().min(0).max(100),
+      y: z.number().min(0).max(100),
+    })
+    .optional(),
+  edits: coverImageEditsSchema.optional(),
 });
 
 const embedSchema = z.object({

@@ -1,4 +1,4 @@
-import { IFormTheme, IThemeBackgroundImage, IThemeFont } from "../../models/Form";
+import { IFormTheme, IThemeFont } from "../../models/Form";
 import {
   DEFAULT_ALIGNMENT,
   DEFAULT_ANSWER_COLOR,
@@ -10,7 +10,6 @@ import {
   DEFAULT_PRIMARY_COLOR,
   DEFAULT_QUESTION_COLOR,
   DEFAULT_TEXT_COLOR,
-  DEFAULT_THEME_BRIGHTNESS,
   DEFAULT_THEME_FONT,
 } from "../../constants/theme";
 import { UpdateFormThemeBody } from "./form.types";
@@ -27,7 +26,6 @@ export const defaultFormTheme = (): IFormTheme => ({
   alignment: DEFAULT_ALIGNMENT,
   fontSize: DEFAULT_FONT_SIZE,
   roundCorners: DEFAULT_CORNER_RADIUS,
-  backgroundImage: undefined,
   font: { ...DEFAULT_THEME_FONT },
 });
 
@@ -67,28 +65,6 @@ const buildFont = (base: IThemeFont, incoming: unknown): IThemeFont => {
   return font;
 };
 
-const buildBackgroundImage = (
-  base: IThemeBackgroundImage | undefined,
-  incoming: unknown
-): IThemeBackgroundImage | undefined => {
-  // Explicit null (or an empty url) removes the image along with its
-  // brightness/tile options, which are meaningless without one.
-  if (incoming === null) return undefined;
-
-  const provided = toPlainObject(incoming);
-  if (!provided) return base ? { ...base } : undefined;
-
-  const merged: IThemeBackgroundImage = {
-    url: "",
-    brightness: DEFAULT_THEME_BRIGHTNESS,
-    tile: false,
-    ...(base || {}),
-    ...pickDefined(provided),
-  };
-
-  return merged.url ? merged : undefined;
-};
-
 /**
  * Produce the theme object to persist.
  *
@@ -100,28 +76,22 @@ export const buildFormTheme = (
   stored?: IFormTheme | Record<string, any> | null,
   incoming?: UpdateFormThemeBody | Record<string, any> | null
 ): IFormTheme => {
+  const storedObj = toPlainObject(stored);
+  const { backgroundImage: _legacyBg, ...storedWithoutLegacyBg } = storedObj || {};
   const base: IFormTheme = {
     ...defaultFormTheme(),
-    ...pickDefined(toPlainObject(stored) || {}),
+    ...pickDefined(storedWithoutLegacyBg),
   };
 
-  base.font = buildFont(defaultFormTheme().font, toPlainObject(stored)?.font);
-  base.backgroundImage = buildBackgroundImage(
-    undefined,
-    toPlainObject(stored)?.backgroundImage
-  );
+  base.font = buildFont(defaultFormTheme().font, storedObj?.font);
 
   const update = toPlainObject(incoming);
   if (!update) return base;
 
-  const { font, backgroundImage, ...scalars } = update;
+  const { font, ...scalars } = update;
 
   const theme: IFormTheme = { ...base, ...pickDefined(scalars) };
   theme.font = buildFont(base.font, font);
-  theme.backgroundImage =
-    "backgroundImage" in update
-      ? buildBackgroundImage(base.backgroundImage, backgroundImage)
-      : base.backgroundImage;
 
   return theme;
 };

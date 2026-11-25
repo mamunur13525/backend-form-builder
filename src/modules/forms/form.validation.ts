@@ -8,8 +8,6 @@ import {
   MAX_ASSET_URL_LENGTH,
   MAX_FONT_FAMILY_LENGTH,
   themeFontSources,
-  THEME_BRIGHTNESS_MAX,
-  THEME_BRIGHTNESS_MIN,
 } from "../../constants/theme";
 
 export const createFormSchema = {
@@ -59,21 +57,6 @@ const assetUrl = z
   .max(MAX_ASSET_URL_LENGTH)
   .refine(isAssetUrl, { message: "Must be an absolute http(s) URL or a relative path" });
 
-const themeBackgroundImageSchema = z
-  .object({
-    url: assetUrl.optional(),
-    fileId: z.string().max(100).optional(),
-    alt: z.string().max(300).optional(),
-    brightness: z
-      .number()
-      .int()
-      .min(THEME_BRIGHTNESS_MIN)
-      .max(THEME_BRIGHTNESS_MAX)
-      .optional(),
-    tile: z.boolean().optional(),
-  })
-  .strict();
-
 const themeFontSchema = z
   .object({
     family: z.string().min(1).max(MAX_FONT_FAMILY_LENGTH).optional(),
@@ -103,23 +86,9 @@ export const updateFormThemeSchema = {
       alignment: z.enum(contentAlignments).optional(),
       fontSize: z.enum(fontSizes).optional(),
       roundCorners: z.enum(cornerRadii).optional(),
-      // Explicit null clears the background image.
-      backgroundImage: themeBackgroundImageSchema.nullish(),
       font: themeFontSchema.optional(),
     })
-    .strict()
-    .refine(
-      (v) =>
-        // Brightness and tile only apply on top of an image, so reject them
-        // unless this same request also supplies the url.
-        !v.backgroundImage ||
-        (v.backgroundImage.brightness === undefined && v.backgroundImage.tile === undefined) ||
-        Boolean(v.backgroundImage.url),
-      {
-        message: "backgroundImage.url is required to set brightness or tile",
-        path: ["backgroundImage", "url"],
-      }
-    ),
+    .strict(),
   params: z.object({
     formId: z.string().min(1, "Form ID is required"),
   }),

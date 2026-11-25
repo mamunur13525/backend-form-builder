@@ -8,6 +8,7 @@ import fs from "fs";
 import { nanoid } from "nanoid";
 import { env } from "../../config/env";
 import * as imagekit from "./imagekit.service";
+import { recordGalleryItem } from "../gallery/gallery.service";
 
 // Ensure upload directory exists
 const uploadDir = path.resolve(env.uploadDir);
@@ -29,12 +30,24 @@ export const uploadFile: RequestHandler = asyncHandler(async (req: Request, res:
   // Write file to disk
   fs.writeFileSync(filePath, file.buffer);
 
+  const fileUrl = `/api/v1/uploads/${fileId}`;
+  if (req.user?.userId && file.mimetype.startsWith("image/")) {
+    await recordGalleryItem(req.user.userId, {
+      url: fileUrl,
+      thumbnailUrl: fileUrl,
+      fileId,
+      name: file.originalname,
+      source: "upload",
+      mimeType: file.mimetype,
+    }).catch(() => {});
+  }
+
   sendSuccess(res, {
     fileId,
     filename: file.originalname,
     mimeType: file.mimetype,
     size: file.size,
-    url: `/api/v1/uploads/${fileId}`,
+    url: fileUrl,
   }, "File uploaded successfully", httpStatus.CREATED);
 });
 
@@ -57,6 +70,19 @@ export const uploadImage: RequestHandler = asyncHandler(async (req: Request, res
       file.mimetype,
       "/form-builder"
     );
+
+    if (req.user?.userId) {
+      await recordGalleryItem(req.user.userId, {
+        url: result.url,
+        thumbnailUrl: result.thumbnailUrl,
+        fileId: result.fileId,
+        name: file.originalname,
+        source: "upload",
+        mimeType: file.mimetype,
+        width: result.width,
+        height: result.height,
+      }).catch(() => {});
+    }
 
     sendSuccess(
       res,
@@ -81,11 +107,23 @@ export const uploadImage: RequestHandler = asyncHandler(async (req: Request, res
 
   fs.writeFileSync(filePath, file.buffer);
 
+  const fallbackUrl = `/api/v1/uploads/${fileId}`;
+  if (req.user?.userId) {
+    await recordGalleryItem(req.user.userId, {
+      url: fallbackUrl,
+      thumbnailUrl: fallbackUrl,
+      fileId,
+      name: file.originalname,
+      source: "upload",
+      mimeType: file.mimetype,
+    }).catch(() => {});
+  }
+
   sendSuccess(
     res,
     {
-      url: `/api/v1/uploads/${fileId}`,
-      thumbnailUrl: `/api/v1/uploads/${fileId}`,
+      url: fallbackUrl,
+      thumbnailUrl: fallbackUrl,
       fileId,
     },
     "Image uploaded successfully",

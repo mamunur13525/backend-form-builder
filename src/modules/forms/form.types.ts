@@ -34,14 +34,6 @@ export interface UpdateFormSettingsBody {
   collectIP?: boolean;
 }
 
-export interface ThemeBackgroundImageBody {
-  url?: string;
-  fileId?: string;
-  alt?: string;
-  brightness?: number;
-  tile?: boolean;
-}
-
 export interface ThemeFontBody {
   family?: string;
   source?: ThemeFontSource;
@@ -59,8 +51,6 @@ export interface UpdateFormThemeBody {
   alignment?: ContentAlignment;
   fontSize?: FontSize;
   roundCorners?: CornerRadius;
-  /** `null` removes the background image and its brightness/tile options. */
-  backgroundImage?: ThemeBackgroundImageBody | null;
   font?: ThemeFontBody;
 }
 

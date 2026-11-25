@@ -47,26 +47,56 @@ import {
   DEFAULT_PRIMARY_COLOR,
   DEFAULT_QUESTION_COLOR,
   DEFAULT_TEXT_COLOR,
-  DEFAULT_THEME_BRIGHTNESS,
   DEFAULT_THEME_FONT,
   fontSizes,
   FontSize,
   themeFontSources,
   ThemeFontSource,
-  THEME_BRIGHTNESS_MAX,
-  THEME_BRIGHTNESS_MIN,
 } from "../constants/theme";
 
 /* -------------------------------------------------------------------------- */
 /* Shared pieces                                                              */
 /* -------------------------------------------------------------------------- */
 
+export interface ICoverImageFocalPoint {
+  x: number;
+  y: number;
+}
+
+export interface ICoverImageCrop {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  aspect?: string;
+}
+
+export interface ICoverImageEdits {
+  crop?: ICoverImageCrop;
+  angle?: number;
+  rotate?: number;
+  flipH?: boolean;
+  flipV?: boolean;
+  contrast?: number;
+  saturation?: number;
+  filter?: string;
+}
+
 /** Cover image is available on every page type. */
 export interface ICoverImage {
   url: string;
   fileId?: string;
   alt?: string;
-  layout?: "top" | "bottom" | "left" | "right";
+  layout?: "wallpaper" | "banner" | "top" | "bottom" | "left" | "right";
+  mobileLayout?: "wallpaper" | "banner" | "top" | "bottom";
+  /** Relative brightness offset, -100..100, where 0 leaves the image untouched. */
+  brightness?: number;
+  /** Image zoom percentage, 50..300, where 100 is unscaled. */
+  zoom?: number;
+  /** Focal point percentages (0..100) for `object-position`. Defaults to { x: 50, y: 50 }. */
+  focalPoint?: ICoverImageFocalPoint;
+  /** Non-destructive image editor adjustments (crop, rotate, flip, color, filter). */
+  edits?: ICoverImageEdits;
 }
 
 export interface IPageOption {
@@ -218,20 +248,6 @@ export interface IFormSettings {
 /* Form-level appearance (theme)                                              */
 /* -------------------------------------------------------------------------- */
 
-export interface IThemeBackgroundImage {
-  /** ImageKit URL, or a root-relative path served by the uploads module. */
-  url: string;
-  fileId?: string;
-  alt?: string;
-  /**
-   * Relative brightness offset, -100..100, where 0 leaves the image untouched.
-   * Only meaningful while `url` is set.
-   */
-  brightness: number;
-  /** Tile the image at its natural size instead of covering the viewport. */
-  tile: boolean;
-}
-
 export interface IThemeFont {
   family: string;
   source: ThemeFontSource;
@@ -257,8 +273,6 @@ export interface IFormTheme {
   fontSize: FontSize;
   /** Corner radius preset for inputs, choice options and buttons. */
   roundCorners: CornerRadius;
-  /** Absent when the form has no background image. */
-  backgroundImage?: IThemeBackgroundImage;
   font: IThemeFont;
 }
 
@@ -602,6 +616,39 @@ export interface IForm extends Document {
 
 const subDoc = { _id: false } as const;
 
+const coverImageFocalPointSchema = new Schema<ICoverImageFocalPoint>(
+  {
+    x: { type: Number, min: 0, max: 100, default: 50 },
+    y: { type: Number, min: 0, max: 100, default: 50 },
+  },
+  subDoc
+);
+
+const coverImageCropSchema = new Schema<ICoverImageCrop>(
+  {
+    x: { type: Number, min: 0, max: 100, default: 0 },
+    y: { type: Number, min: 0, max: 100, default: 0 },
+    width: { type: Number, min: 1, max: 100, default: 100 },
+    height: { type: Number, min: 1, max: 100, default: 100 },
+    aspect: { type: String, default: "free" },
+  },
+  subDoc
+);
+
+const coverImageEditsSchema = new Schema<ICoverImageEdits>(
+  {
+    crop: { type: coverImageCropSchema, default: undefined },
+    angle: { type: Number, min: -45, max: 45, default: 0 },
+    rotate: { type: Number, default: 0 },
+    flipH: { type: Boolean, default: false },
+    flipV: { type: Boolean, default: false },
+    contrast: { type: Number, min: -100, max: 100, default: 0 },
+    saturation: { type: Number, min: -100, max: 100, default: 0 },
+    filter: { type: String, default: "original" },
+  },
+  subDoc
+);
+
 const coverImageSchema = new Schema<ICoverImage>(
   {
     url: { type: String, default: "" },
@@ -609,8 +656,33 @@ const coverImageSchema = new Schema<ICoverImage>(
     alt: { type: String, default: "" },
     layout: {
       type: String,
-      enum: ["top", "bottom", "left", "right"],
+      enum: ["wallpaper", "banner", "top", "bottom", "left", "right"],
       default: "top",
+    },
+    mobileLayout: {
+      type: String,
+      enum: ["wallpaper", "banner", "top", "bottom"],
+      default: undefined,
+    },
+    brightness: {
+      type: Number,
+      min: -100,
+      max: 100,
+      default: 0,
+    },
+    zoom: {
+      type: Number,
+      min: 50,
+      max: 300,
+      default: 100,
+    },
+    focalPoint: {
+      type: coverImageFocalPointSchema,
+      default: undefined,
+    },
+    edits: {
+      type: coverImageEditsSchema,
+      default: undefined,
     },
   },
   subDoc
@@ -619,22 +691,6 @@ const coverImageSchema = new Schema<ICoverImage>(
 /* -------------------------------------------------------------------------- */
 /* Theme sub-schema (shared with FormVersion)                                  */
 /* -------------------------------------------------------------------------- */
-
-const themeBackgroundImageSchema = new Schema<IThemeBackgroundImage>(
-  {
-    url: { type: String, default: "" },
-    fileId: { type: String, default: "" },
-    alt: { type: String, default: "" },
-    brightness: {
-      type: Number,
-      min: THEME_BRIGHTNESS_MIN,
-      max: THEME_BRIGHTNESS_MAX,
-      default: DEFAULT_THEME_BRIGHTNESS,
-    },
-    tile: { type: Boolean, default: false },
-  },
-  subDoc
-);
 
 const themeFontSchema = new Schema<IThemeFont>(
   {
@@ -665,8 +721,6 @@ export const formThemeSchema = new Schema<IFormTheme>(
     alignment: { type: String, enum: contentAlignments, default: DEFAULT_ALIGNMENT },
     fontSize: { type: String, enum: fontSizes, default: DEFAULT_FONT_SIZE },
     roundCorners: { type: String, enum: cornerRadii, default: DEFAULT_CORNER_RADIUS },
-    // Stays undefined until a background image is chosen.
-    backgroundImage: { type: themeBackgroundImageSchema, default: undefined },
     font: { type: themeFontSchema, default: () => ({ ...DEFAULT_THEME_FONT }) },
   },
   subDoc

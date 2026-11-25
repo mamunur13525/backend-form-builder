@@ -60,19 +60,6 @@ export const presetFonts: PresetFont[] = [
 
 export const MAX_FONT_FAMILY_LENGTH = 100;
 
-/* -------------------------------------------------------------------------- */
-/* Background image                                                            */
-/* -------------------------------------------------------------------------- */
-
-/**
- * Relative offset from the image's own brightness, so `0` leaves it untouched.
- * Negative values darken it — the usual case, to keep text readable on top.
- * Maps to `filter: brightness(1 + value / 100)`.
- */
-export const THEME_BRIGHTNESS_MIN = -100;
-export const THEME_BRIGHTNESS_MAX = 100;
-export const DEFAULT_THEME_BRIGHTNESS = 0;
-
 export const MAX_ASSET_URL_LENGTH = 2000;
 
 /**
